@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>美甲款式展示</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <nav class="topbar" aria-label="主导航">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>美甲款式册</span>
+        </div>
+        <button class="owner-toggle" id="ownerToggle" type="button">店主模式</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="contact-bar" aria-label="店铺电话">
+        <div>
+          <span>电话</span>
+          <strong id="phoneDisplay">&nbsp;</strong>
+        </div>
+      </section>
+
+      <section class="toolbar" aria-label="筛选款式">
+        <div class="search-wrap">
+          <label for="searchInput">搜索</label>
+          <input id="searchInput" type="search" placeholder="输入单色、猫眼、设计..." />
+        </div>
+        <div class="filters" id="filters" aria-label="分类筛选"></div>
+      </section>
+
+      <section class="owner-panel" id="ownerPanel" aria-label="店主后台">
+        <div class="owner-section">
+          <div>
+            <p class="panel-kicker">店主模式</p>
+            <h2>店铺电话</h2>
+          </div>
+          <form id="phoneForm" class="phone-form">
+            <label>
+              电话
+              <input name="phone" id="phoneInput" maxlength="40" placeholder="填写后显示给客人" />
+            </label>
+            <button type="submit">保存电话</button>
+          </form>
+        </div>
+
+        <div class="owner-section">
+          <div>
+            <p class="panel-kicker">店主模式</p>
+            <h2>封面图片</h2>
+          </div>
+          <form id="heroForm" class="hero-form">
+            <label class="file-box">
+              上传封面
+              <input name="heroImage" type="file" accept="image/*" />
+              <span id="heroFileHint">选择图片</span>
+            </label>
+            <div class="form-actions">
+              <button type="submit">保存封面</button>
+              <button type="button" id="resetHero" class="secondary-action">恢复默认</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="owner-section">
+          <div>
+            <p class="panel-kicker">款式管理</p>
+            <h2 id="formTitle">新增款式</h2>
+          </div>
+          <form id="styleForm" class="style-form">
+            <label>
+              款式名称
+              <input name="name" required maxlength="90" placeholder="例如：ワンカラー" />
+            </label>
+            <label>
+              价格
+              <input name="price" required type="number" min="0" step="1" placeholder="例如：3500" />
+            </label>
+            <label>
+              分类
+              <select name="category">
+                <option>ワンカラー</option>
+                <option>グラデーション</option>
+                <option>マグネット</option>
+                <option>デザイン</option>
+                <option>フレンチ</option>
+                <option>持ち込み</option>
+                <option>新品</option>
+              </select>
+            </label>
+            <label>
+              标签
+              <input name="tags" maxlength="90" placeholder="例如：单色美甲" />
+            </label>
+            <label class="file-box">
+              上传图片
+              <input name="image" type="file" accept="image/*" />
+              <span id="fileHint">选择图片</span>
+            </label>
+            <div class="form-actions">
+              <button type="submit" id="submitStyle">添加</button>
+              <button type="button" id="cancelEdit" class="secondary-action" hidden>取消编辑</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="section-head">
+        <h1>款式展示</h1>
+        <p id="resultCount"></p>
+      </section>
+
+      <section class="catalog" id="catalog" aria-live="polite"></section>
+    </main>
+
+    <template id="cardTemplate">
+      <article class="style-card">
+        <div class="style-image">
+          <img alt="" />
+          <span class="badge"></span>
+        </div>
+        <div class="style-info">
+          <div>
+            <h3></h3>
+            <p class="tags"></p>
+          </div>
+          <strong class="price"></strong>
+        </div>
+        <div class="card-actions">
+          <button class="edit-style" type="button">编辑</button>
+          <button class="delete-style" type="button">移除</button>
+        </div>
+      </article>
+    </template>
+
+    <script src="app.js"></script>
+  </body>
+</html>
