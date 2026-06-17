@@ -1,9 +1,8 @@
-const STORAGE_KEY = "nailSalonCatalogStyles";
-const VERSION_KEY = "nailSalonCatalogVersion";
-const PHONE_KEY = "nailSalonPhone";
-const HERO_KEY = "nailSalonHeroImage";
-const CATALOG_VERSION = "5";
+const SUPABASE_URL = "https://injvadszkjofbkrwfzip.supabase.co";
+const SUPABASE_KEY = "sb_publishable_BvFmS9fkRp67n9oZUZLPrQ_04QPIydj";
 const OWNER_PASSWORD = "8888";
+const DEFAULT_IMAGE = "assets/nail-hero.png";
+const BUCKET = "nail-images";
 
 const seedStyles = [
   {
@@ -12,7 +11,7 @@ const seedStyles = [
     price: 3500,
     category: "ワンカラー",
     tags: "单色美甲",
-    image: "assets/nail-hero.png",
+    image: DEFAULT_IMAGE,
   },
   {
     id: "seed-2",
@@ -20,7 +19,7 @@ const seedStyles = [
     price: 3500,
     category: "グラデーション",
     tags: "渐变美甲（颜色渐变or亮片渐变）",
-    image: "assets/nail-hero.png",
+    image: DEFAULT_IMAGE,
   },
   {
     id: "seed-3",
@@ -28,7 +27,7 @@ const seedStyles = [
     price: 3700,
     category: "マグネット",
     tags: "猫眼美甲",
-    image: "assets/nail-hero.png",
+    image: DEFAULT_IMAGE,
   },
   {
     id: "seed-4",
@@ -36,7 +35,7 @@ const seedStyles = [
     price: 4000,
     category: "デザイン",
     tags: "可爱设计每月更新款式",
-    image: "assets/nail-hero.png",
+    image: DEFAULT_IMAGE,
   },
   {
     id: "seed-5",
@@ -44,7 +43,7 @@ const seedStyles = [
     price: 4500,
     category: "フレンチ",
     tags: "法式美甲",
-    image: "assets/nail-hero.png",
+    image: DEFAULT_IMAGE,
   },
   {
     id: "seed-6",
@@ -52,19 +51,25 @@ const seedStyles = [
     price: 7000,
     category: "持ち込み",
     tags: "相谈自带款式",
-    image: "assets/nail-hero.png",
+    image: DEFAULT_IMAGE,
   },
 ];
 
-let styles = loadStyles();
+const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let styles = [...seedStyles];
+let phoneValue = "";
+let heroImage = DEFAULT_IMAGE;
 let currentCategory = "全部";
 let searchText = "";
 let ownerMode = false;
 let editingId = "";
+let cloudReady = false;
 
 const catalog = document.querySelector("#catalog");
 const filters = document.querySelector("#filters");
 const resultCount = document.querySelector("#resultCount");
+const syncStatus = document.querySelector("#syncStatus");
 const cardTemplate = document.querySelector("#cardTemplate");
 const ownerToggle = document.querySelector("#ownerToggle");
 const ownerPanel = document.querySelector("#ownerPanel");
@@ -81,9 +86,7 @@ const fileHint = document.querySelector("#fileHint");
 const heroFileHint = document.querySelector("#heroFileHint");
 const resetHero = document.querySelector("#resetHero");
 
-renderHero();
-renderPhone();
-render();
+init();
 
 ownerToggle.addEventListener("click", () => {
   if (ownerMode) {
@@ -100,35 +103,55 @@ ownerToggle.addEventListener("click", () => {
   }
 
   ownerMode = true;
-  phoneInput.value = localStorage.getItem(PHONE_KEY) || "";
+  phoneInput.value = phoneValue;
   ownerPanel.classList.add("open");
   document.body.classList.add("owner-active");
   ownerToggle.textContent = "退出店主模式";
 });
 
-phoneForm.addEventListener("submit", (event) => {
+phoneForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  localStorage.setItem(PHONE_KEY, phoneInput.value.trim());
-  renderPhone();
+  try {
+    const nextPhone = phoneInput.value.trim();
+    await saveSetting("phone", nextPhone);
+    phoneValue = nextPhone;
+    renderPhone();
+    setStatus("电话已保存");
+  } catch (error) {
+    handleError(error);
+  }
 });
 
 heroForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const file = new FormData(heroForm).get("heroImage");
-  if (!file || !file.size) return;
+  try {
+    const file = new FormData(heroForm).get("heroImage");
+    if (!file || !file.size) return;
 
-  const image = await readFileAsDataUrl(file);
-  localStorage.setItem(HERO_KEY, image);
-  heroForm.reset();
-  heroFileHint.textContent = "已保存";
-  renderHero();
+    setStatus("正在上传封面...");
+    const imageUrl = await uploadImage(file, "hero");
+    await saveSetting("hero_image_url", imageUrl);
+    heroImage = imageUrl;
+    heroForm.reset();
+    heroFileHint.textContent = "已保存";
+    renderHero();
+    setStatus("封面已同步");
+  } catch (error) {
+    handleError(error);
+  }
 });
 
-resetHero.addEventListener("click", () => {
-  localStorage.removeItem(HERO_KEY);
-  heroForm.reset();
-  heroFileHint.textContent = "选择图片";
-  renderHero();
+resetHero.addEventListener("click", async () => {
+  try {
+    await saveSetting("hero_image_url", DEFAULT_IMAGE);
+    heroImage = DEFAULT_IMAGE;
+    heroForm.reset();
+    heroFileHint.textContent = "选择图片";
+    renderHero();
+    setStatus("封面已恢复默认");
+  } catch (error) {
+    handleError(error);
+  }
 });
 
 searchInput.addEventListener("input", (event) => {
@@ -138,45 +161,50 @@ searchInput.addEventListener("input", (event) => {
 
 styleForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const formData = new FormData(styleForm);
-  const file = formData.get("image");
-  const imageFromFile = file && file.size ? await readFileAsDataUrl(file) : "";
+  try {
+    const formData = new FormData(styleForm);
+    const file = formData.get("image");
+    const imageFromFile = file && file.size ? await uploadImage(file, "styles") : "";
 
-  const styleData = {
-    name: formData.get("name").trim(),
-    price: Number(formData.get("price")),
-    category: formData.get("category"),
-    tags: formData.get("tags").trim() || "新品",
-  };
+    const styleData = {
+      name: formData.get("name").trim(),
+      price: Number(formData.get("price")),
+      category: formData.get("category"),
+      tags: formData.get("tags").trim() || "新品",
+    };
 
-  if (editingId) {
-    const currentStyle = styles.find((item) => item.id === editingId);
-    styles = styles.map((item) =>
-      item.id === editingId
-        ? { ...item, ...styleData, image: imageFromFile || currentStyle.image }
-        : item,
-    );
-    resetStyleForm();
-  } else {
-    styles = [
-      {
-        id: `style-${Date.now()}`,
+    setStatus(editingId ? "正在保存款式..." : "正在添加款式...");
+
+    if (editingId) {
+      const currentStyle = styles.find((item) => item.id === editingId);
+      const nextStyle = {
         ...styleData,
-        image: imageFromFile || "assets/nail-hero.png",
-      },
-      ...styles,
-    ];
-    styleForm.reset();
-  }
+        image_url: imageFromFile || currentStyle.image,
+      };
 
-  saveStyles();
-  currentCategory = "全部";
-  render();
+      await updateStyle(editingId, nextStyle);
+      resetStyleForm();
+    } else {
+      await addStyle({
+        ...styleData,
+        image_url: imageFromFile || DEFAULT_IMAGE,
+        sort_order: styles.length + 1,
+      });
+      styleForm.reset();
+    }
+
+    currentCategory = "全部";
+    await loadCloudData();
+    render();
+    setStatus("款式已同步");
+  } catch (error) {
+    handleError(error);
+  }
 });
 
 cancelEdit.addEventListener("click", resetStyleForm);
 
-catalog.addEventListener("click", (event) => {
+catalog.addEventListener("click", async (event) => {
   const editButton = event.target.closest(".edit-style");
   if (editButton) {
     startEdit(editButton.dataset.id);
@@ -185,11 +213,118 @@ catalog.addEventListener("click", (event) => {
 
   const deleteButton = event.target.closest(".delete-style");
   if (!deleteButton) return;
-  styles = styles.filter((item) => item.id !== deleteButton.dataset.id);
-  saveStyles();
-  resetStyleForm();
-  render();
+
+  if (!window.confirm("确定移除这个款式吗？")) return;
+
+  try {
+    await deleteStyle(deleteButton.dataset.id);
+    resetStyleForm();
+    await loadCloudData();
+    render();
+    setStatus("款式已移除");
+  } catch (error) {
+    handleError(error);
+  }
 });
+
+async function init() {
+  renderHero();
+  renderPhone();
+  render();
+  await loadCloudData();
+  renderHero();
+  renderPhone();
+  render();
+}
+
+async function loadCloudData() {
+  if (!supabaseClient) {
+    setStatus("未连接云端，正在使用本地默认数据");
+    return;
+  }
+
+  try {
+    const [{ data: styleRows, error: styleError }, { data: settingRows, error: settingError }] =
+      await Promise.all([
+        supabaseClient
+          .from("nail_styles")
+          .select("id,name,price,category,tags,image_url,sort_order,created_at")
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: true }),
+        supabaseClient.from("nail_settings").select("key,value"),
+      ]);
+
+    if (styleError) throw styleError;
+    if (settingError) throw settingError;
+
+    if (Array.isArray(styleRows) && styleRows.length) {
+      styles = styleRows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        price: row.price,
+        category: row.category,
+        tags: row.tags || "",
+        image: row.image_url || DEFAULT_IMAGE,
+      }));
+    }
+
+    const settings = Object.fromEntries((settingRows || []).map((row) => [row.key, row.value || ""]));
+    phoneValue = settings.phone || "";
+    heroImage = settings.hero_image_url || DEFAULT_IMAGE;
+    cloudReady = true;
+    setStatus("云端数据已同步");
+  } catch (error) {
+    cloudReady = false;
+    console.error(error);
+    setStatus(`云端读取失败：${error.message}`);
+  }
+}
+
+async function saveSetting(key, value) {
+  requireCloud();
+  const { error } = await supabaseClient.from("nail_settings").upsert({ key, value });
+  if (error) throw error;
+}
+
+async function addStyle(styleData) {
+  requireCloud();
+  const { error } = await supabaseClient.from("nail_styles").insert(styleData);
+  if (error) throw error;
+}
+
+async function updateStyle(id, styleData) {
+  requireCloud();
+  const { error } = await supabaseClient.from("nail_styles").update(styleData).eq("id", id);
+  if (error) throw error;
+}
+
+async function deleteStyle(id) {
+  requireCloud();
+  const { error } = await supabaseClient.from("nail_styles").delete().eq("id", id);
+  if (error) throw error;
+}
+
+async function uploadImage(file, folder) {
+  requireCloud();
+  const extension = file.name.split(".").pop() || "png";
+  const cleanExtension = extension.replace(/[^a-z0-9]/gi, "").toLowerCase() || "png";
+  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${cleanExtension}`;
+  const { error } = await supabaseClient.storage.from(BUCKET).upload(path, file, {
+    cacheControl: "3600",
+    upsert: false,
+  });
+
+  if (error) throw error;
+
+  const { data } = supabaseClient.storage.from(BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
+
+function requireCloud() {
+  if (!supabaseClient) {
+    throw new Error("云端连接未加载，请确认网络后刷新页面");
+  }
+}
 
 function closeOwnerMode() {
   ownerMode = false;
@@ -226,36 +361,12 @@ function resetStyleForm() {
 }
 
 function renderPhone() {
-  const phone = localStorage.getItem(PHONE_KEY) || "";
-  phoneDisplay.textContent = phone || "\u00a0";
+  phoneDisplay.textContent = phoneValue || "\u00a0";
 }
 
 function renderHero() {
-  const heroImage = localStorage.getItem(HERO_KEY) || "assets/nail-hero.png";
   const hero = document.querySelector(".hero");
   hero.style.backgroundImage = `linear-gradient(180deg, rgba(45, 36, 40, 0.28), rgba(45, 36, 40, 0.08)), url("${heroImage}")`;
-}
-
-function loadStyles() {
-  const storedVersion = localStorage.getItem(VERSION_KEY);
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (storedVersion !== CATALOG_VERSION || !stored) {
-    localStorage.setItem(VERSION_KEY, CATALOG_VERSION);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(seedStyles));
-    return seedStyles;
-  }
-
-  try {
-    const parsed = JSON.parse(stored);
-    return Array.isArray(parsed) && parsed.length ? parsed : seedStyles;
-  } catch {
-    return seedStyles;
-  }
-}
-
-function saveStyles() {
-  localStorage.setItem(VERSION_KEY, CATALOG_VERSION);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(styles));
 }
 
 function render() {
@@ -311,11 +422,12 @@ function renderCatalog() {
   });
 }
 
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
+function setStatus(message) {
+  syncStatus.textContent = message;
+  syncStatus.classList.toggle("online", cloudReady);
+}
+
+function handleError(error) {
+  console.error(error);
+  setStatus(`操作失败：${error.message || "请稍后重试"}`);
 }

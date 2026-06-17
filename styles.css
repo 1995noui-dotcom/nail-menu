@@ -322,6 +322,17 @@ select:focus {
   font-weight: 700;
 }
 
+.sync-status {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sync-status.online {
+  color: var(--accent-2);
+}
+
 .catalog {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

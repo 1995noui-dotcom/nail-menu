@@ -36,7 +36,7 @@
       <section class="owner-panel" id="ownerPanel" aria-label="店主后台">
         <div class="owner-section">
           <div>
-            <p class="panel-kicker">店主模式</p>
+            <p class="panel-kicker">云端同步</p>
             <h2>店铺电话</h2>
           </div>
           <form id="phoneForm" class="phone-form">
@@ -50,7 +50,7 @@
 
         <div class="owner-section">
           <div>
-            <p class="panel-kicker">店主模式</p>
+            <p class="panel-kicker">云端同步</p>
             <h2>封面图片</h2>
           </div>
           <form id="heroForm" class="hero-form">
@@ -110,7 +110,10 @@
       </section>
 
       <section class="section-head">
-        <h1>款式展示</h1>
+        <div>
+          <h1>款式展示</h1>
+          <p id="syncStatus" class="sync-status">正在读取云端数据...</p>
+        </div>
         <p id="resultCount"></p>
       </section>
 
@@ -137,6 +140,7 @@
       </article>
     </template>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="app.js"></script>
   </body>
 </html>
